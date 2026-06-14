@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QUACKTRACK Scorebug</title>
+
+  <!--
+    QUACKTRACK BROADCAST SCOREBUG
+    Version: 2.0.0
+    Target:  OBS Browser Source / Live Broadcast Overlay
+  -->
+
+  <style>
+    /* ── DESIGN TOKENS ─────────────────────────────────────────── */
+
+    :root {
+      --color-bg: #0B0F14;
+      --color-text: #F5F7FA;
+      --color-secondary: #6B7684;
+      --color-accent: #FFD400;
+      --color-divider: #1E2530;
+
+      --font-headline: 'Teko', 'Oswald', 'Arial Narrow', Impact, Arial, sans-serif;
+      --font-data: 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+
+      --bug-height: 88px;
+      --bug-radius: 4px;
+
+      /* Broadcast easing — used everywhere */
+      --ease-broadcast: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* ── RESET ─────────────────────────────────────────────────── */
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    /* ── WRAPPER — bottom-center anchor ────────────────────────── */
+
+    .scorebug-wrapper {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      /* Base resting transform — always present so composed state is correct */
+      transform: translateX(-50%) translateY(0);
+      opacity: 0;
+      z-index: 9999;
+    }
+
+    /* Entry: will-change scoped to animation class only */
+    .scorebug-wrapper.is-entering {
+      will-change: transform, opacity;
+      animation: bug-entry 0.5s var(--ease-broadcast) forwards;
+    }
+
+    /* After entry completes, JS removes .is-entering and adds .is-visible */
+    .scorebug-wrapper.is-visible {
+      opacity: 1;
+    }
+
+    @keyframes bug-entry {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(30px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    }
+
+    /* ── SCOREBUG SHELL ─────────────────────────────────────────── */
+
+    .scorebug {
+      display: flex;
+      align-items: stretch;
+      height: var(--bug-height);
+      background: var(--color-bg);
+      border-radius: var(--bug-radius);
+      overflow: hidden;
+      border-top: 2px solid var(--color-accent);
+      border-bottom: 1px solid var(--color-divider);
+    }
+
+    /* ── DIVIDERS ───────────────────────────────────────────────── */
+
+    .scorebug__divider {
+      width: 1px;
+      background: var(--color-divider);
+      flex-shrink: 0;
+      align-self: stretch;
+    }
+
+    /* ── TEAM BLOCK ─────────────────────────────────────────────── */
+
+    .team-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 20px;
+      min-width: 96px;
+      position: relative;
+      gap: 4px;
+    }
+
+    .team-block--left {
+      padding-right: 16px;
+    }
+
+    .team-block--right {
+      padding-left: 16px;
+    }
+
+    .team-block__name {
+      font-family: var(--font-headline);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--color-text);
+      line-height: 1;
+    }
+
+    .team-block__label {
+      font-family: var(--font-data);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--color-secondary);
+      line-height: 1;
+    }
+
+    /* Possession dot */
+    .team-block__possession {
+      position: absolute;
+      top: 10px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--color-accent);
+      opacity: 0;
+      transform-origin: 50% 50%;
+      /* No transition — animation owns opacity to avoid transition/animation conflict */
+    }
+
+    .team-block--left .team-block__possession {
+      right: 8px;
+    }
+
+    .team-block--right .team-block__possession {
+      left: 8px;
+    }
+
+    .team-block__possession.is-active {
+      animation: possession-pulse 2s var(--ease-broadcast) infinite;
+    }
+
+    @keyframes possession-pulse {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+      50% {
+        transform: scale(1.4);
+        opacity: 0.65;
+      }
+
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    /* Highlight underline — uses scaleX instead of width to stay on compositor */
+    .team-block__name::after {
+      content: '';
+      display: block;
+      height: 2px;
+      background: var(--color-accent);
+      width: 100%;
+      margin-top: 3px;
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.25s var(--ease-broadcast);
+    }
+
+    .scorebug.is-highlight .team-block__name::after {
+      transform: scaleX(1);
+    }
+
+    /* ── SCORE BLOCK ────────────────────────────────────────────── */
+
+    .score-block {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 18px;
+      min-width: 56px;
+      position: relative;
+    }
+
+    .score-block__value {
+      font-family: var(--font-headline);
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--color-text);
+      line-height: 1;
+      display: block;
+      /* No permanent will-change — only applied during animation via JS */
+    }
+
+    /* Single class, single reflow, single animation that handles both
+       scale and color in one compositor pass */
+    .score-block__value.score-bump {
+      will-change: transform;
+      animation: score-bump 0.35s var(--ease-broadcast) forwards;
+    }
+
+    @keyframes score-bump {
+      0% {
+        transform: scale(1);
+        color: var(--color-accent);
+      }
+
+      40% {
+        transform: scale(1.12);
+        color: var(--color-accent);
+      }
+
+      100% {
+        transform: scale(1);
+        color: var(--color-text);
+      }
+    }
+
+    /* ── CLOCK BLOCK ────────────────────────────────────────────── */
+
+    .clock-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 22px;
+      min-width: 110px;
+    }
+
+    .clock-block__time {
+      font-family: var(--font-headline);
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--color-text);
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .clock-block__period {
+      font-family: var(--font-data);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-secondary);
+      line-height: 1;
+      margin-top: 5px;
+      white-space: nowrap;
+    }
+
+    /* ── DOWN & DISTANCE BLOCK ──────────────────────────────────── */
+
+    .down-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 18px;
+      min-width: 96px;
+    }
+
+    .down-block__value {
+      font-family: var(--font-headline);
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--color-text);
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .down-block__label {
+      font-family: var(--font-data);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--color-secondary);
+      margin-top: 5px;
+      line-height: 1;
+    }
+
+    .down-block__value.is-fading {
+      animation: down-fade 0.28s var(--ease-broadcast) forwards;
+    }
+
+    @keyframes down-fade {
+      0% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      40% {
+        opacity: 0;
+        transform: translateY(-3px);
+      }
+
+      60% {
+        opacity: 0;
+        transform: translateY(3px);
+      }
+
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ── BRAND MARK ─────────────────────────────────────────────── */
+
+    .scorebug__brand {
+      position: absolute;
+      bottom: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--font-data);
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--color-secondary);
+      opacity: 0.45;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* ── DEMO CONTROLS ──────────────────────────────────────────── */
+
+    .demo-controls {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      z-index: 10000;
+    }
+
+    .demo-controls.is-hidden {
+      display: none;
+    }
+
+    .demo-btn {
+      font-family: var(--font-data);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-text);
+      background: var(--color-bg);
+      border: 1px solid var(--color-divider);
+      border-radius: 3px;
+      padding: 7px 13px;
+      cursor: pointer;
+      transition: border-color 0.15s var(--ease-broadcast),
+        color 0.15s var(--ease-broadcast);
+    }
+
+    .demo-btn:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .demo-btn:active {
+      background: #13191F;
+    }
+
+    body.preview-mode {
+      background: #1A2030;
+    }
+  </style>
+
+</head>
+
+<body class="preview-mode">
+
+  <!-- DEMO CONTROLS — hidden when DEMO_MODE = false -->
+  <div class="demo-controls" id="demoControls">
+    <button class="demo-btn" onclick="Demo.touchdown('A')">TD Team A</button>
+    <button class="demo-btn" onclick="Demo.touchdown('B')">TD Team B</button>
+    <button class="demo-btn" onclick="Demo.fieldGoal('A')">FG Team A</button>
+    <button class="demo-btn" onclick="Demo.fieldGoal('B')">FG Team B</button>
+    <button class="demo-btn" onclick="Demo.nextDown()">Next Down</button>
+    <button class="demo-btn" onclick="Demo.criticalDown()">3RD & Short</button>
+    <button class="demo-btn" onclick="Demo.redZone()">Red Zone</button>
+    <button class="demo-btn" onclick="Demo.clearHighlight()">Clear</button>
+    <button class="demo-btn" onclick="Demo.flipPossession()">Possession</button>
+    <button class="demo-btn" onclick="Demo.nextQuarter()">Next Quarter</button>
+    <button class="demo-btn" onclick="Demo.reset()">Reset</button>
+  </div>
+
+  <!-- SCOREBUG -->
+  <div class="scorebug-wrapper" id="scorebugWrapper" role="region" aria-label="Game Scorebug">
+    <div class="scorebug" id="scorebug">
+
+      <div class="team-block team-block--left" id="teamBlockA">
+        <div class="team-block__possession" id="possessionA" aria-hidden="true"></div>
+        <span class="team-block__name" id="teamNameA">DUCKS</span>
+        <span class="team-block__label">HOME</span>
+      </div>
+
+      <div class="score-block">
+        <span class="score-block__value" id="scoreA" aria-label="Score: 0">0</span>
+      </div>
+
+      <div class="scorebug__divider" aria-hidden="true"></div>
+
+      <div class="clock-block">
+        <span class="clock-block__time" id="clockTime">12:00</span>
+        <span class="clock-block__period" id="clockPeriod">Q1</span>
+      </div>
+
+      <div class="scorebug__divider" aria-hidden="true"></div>
+
+      <div class="down-block">
+        <span class="down-block__value" id="downValue">1ST &amp; 10</span>
+        <span class="down-block__label">DOWN &amp; DIST</span>
+      </div>
+
+      <div class="scorebug__divider" aria-hidden="true"></div>
+
+      <div class="score-block">
+        <span class="score-block__value" id="scoreB" aria-label="Score: 0">0</span>
+      </div>
+
+      <div class="team-block team-block--right" id="teamBlockB">
+        <div class="team-block__possession" id="possessionB" aria-hidden="true"></div>
+        <span class="team-block__name" id="teamNameB">WOLVES</span>
+        <span class="team-block__label">AWAY</span>
+      </div>
+
+    </div>
+    <div class="scorebug__brand" aria-hidden="true">QUACKTRACK</div>
+  </div>
+
+
+  <script>
+    'use strict';
+
+    /* ── CONFIG ─────────────────────────────────────────────────── */
+
+    const POLL_INTERVAL = 1000;
+    const LOCAL_STORAGE_KEY = 'quacktrack.gameState';
+
+    const CONFIG = {
+      DEMO_MODE: false,
+      DATA_MODE: 'json', // 'demo' | 'json' | 'websocket'
+      JSON_URL: './game-state.json',
+      WS_URL: 'ws://localhost:8080',
+    };
+
+    // Backward-compatible flag for existing integrations.
+    const DEMO_MODE = CONFIG.DEMO_MODE || CONFIG.DATA_MODE === 'demo';
+
+    /* ── STATE MODEL ────────────────────────────────────────────── */
+
+    const gameState = {
+      teamA: 'DUCKS',
+      teamB: 'WOLVES',
+      scoreA: 0,
+      scoreB: 0,
+      clock: '12:00 Q1',
+      down: '1ST & 10',
+      possession: 'A',   // 'A' | 'B' | null
+      highlight: false,
+      redZone: false,
+      criticalDown: false,
+      gameStatus: 'LIVE', // 'LIVE' | 'HALFTIME' | 'FINAL'
+    };
+
+    /* ── DOM REFS ───────────────────────────────────────────────── */
+
+    const DOM = {
+      wrapper: document.getElementById('scorebugWrapper'),
+      scorebug: document.getElementById('scorebug'),
+      teamNameA: document.getElementById('teamNameA'),
+      teamNameB: document.getElementById('teamNameB'),
+      scoreA: document.getElementById('scoreA'),
+      scoreB: document.getElementById('scoreB'),
+      clockTime: document.getElementById('clockTime'),
+      clockPeriod: document.getElementById('clockPeriod'),
+      downValue: document.getElementById('downValue'),
+      possessionA: document.getElementById('possessionA'),
+      possessionB: document.getElementById('possessionB'),
+      demoControls: document.getElementById('demoControls'),
+    };
+
+    /* ── ANIMATION HELPERS ──────────────────────────────────────── */
+
+    // Per-element timeout registry — prevents stale cleanup timers from
+    // cancelling a re-triggered animation on rapid successive updates.
+    const _animTimers = new WeakMap();
+
+    function triggerClass(el, cls, durationMs) {
+      // Cancel any existing cleanup timer for this element+class
+      const key = cls;
+      if (_animTimers.has(el)) {
+        const timers = _animTimers.get(el);
+        if (timers[key]) {
+          clearTimeout(timers[key]);
+          delete timers[key];
+        }
+      }
+
+      // Cancel running animations via WAAPI instead of offsetWidth reflow
+      el.getAnimations().forEach(a => a.cancel());
+      el.classList.remove(cls);
+      el.classList.add(cls);
+
+      if (durationMs) {
+        const timers = _animTimers.get(el) || {};
+        timers[key] = setTimeout(() => {
+          el.classList.remove(cls);
+          const t = _animTimers.get(el);
+          if (t) delete t[key];
+        }, durationMs);
+        _animTimers.set(el, timers);
+      }
+    }
+
+    function animateScore(el) {
+      triggerClass(el, 'score-bump', 350);
+    }
+
+    // Pending down-text swap timer — cancelled if a second update arrives
+    // before the first fade completes.
+    let _downSwapTimer = null;
+
+    function animateDown(newHTML) {
+      const el = DOM.downValue;
+      if (_downSwapTimer !== null) {
+        clearTimeout(_downSwapTimer);
+        _downSwapTimer = null;
+        // If a swap was pending, resolve it immediately before new fade
+        el.innerHTML = el.dataset.pendingHtml || el.innerHTML;
+      }
+      el.dataset.pendingHtml = newHTML;
+      triggerClass(el, 'is-fading', 280);
+      _downSwapTimer = setTimeout(() => {
+        el.innerHTML = newHTML;
+        delete el.dataset.pendingHtml;
+        _downSwapTimer = null;
+      }, 120);
+    }
+
+    function setPossession(team) {
+      DOM.possessionA.classList.remove('is-active');
+      DOM.possessionB.classList.remove('is-active');
+      if (team === 'A') DOM.possessionA.classList.add('is-active');
+      if (team === 'B') DOM.possessionB.classList.add('is-active');
+    }
+
+    // Compute whether the highlight class should be active based on all three flags
+    function resolveHighlight() {
+      const active = gameState.highlight || gameState.redZone || gameState.criticalDown;
+      DOM.scorebug.classList.toggle('is-highlight', active);
+    }
+
+    /* ── CLOCK PARSING ──────────────────────────────────────────── */
+
+    function parseClock(str) {
+      const s = str.toUpperCase().trim();
+      if (s === 'HALFTIME' || s === 'HT') return { time: 'HALF', period: 'HALFTIME' };
+      if (s === 'FINAL' || s === 'F') return { time: 'FINAL', period: '' };
+      if (s.startsWith('OT')) {
+        const parts = s.split(' ');
+        return { time: parts[1] || 'OT', period: 'OVERTIME' };
+      }
+      const m = s.match(/^(\d{1,2}:\d{2})\s*(Q\d|OT\d?)$/i);
+      if (m) return { time: m[1], period: m[2].toUpperCase() };
+      return { time: s, period: '' };
+    }
+
+    /* ── AUTO-DETECT criticalDown FROM DOWN STRING ──────────────── */
+
+    function detectCriticalDown(downStr) {
+      return /^(3RD|4TH)/.test(downStr.toUpperCase().trim());
+    }
+
+    /* ── PUBLIC API: updateGameState ────────────────────────────── */
+
+    window.updateGameState = function (config) {
+      if (!config || typeof config !== 'object') return;
+
+      const prev = { ...gameState };
+
+      // Merge fields
+      if (config.teamA !== undefined) gameState.teamA = String(config.teamA).toUpperCase();
+      if (config.teamB !== undefined) gameState.teamB = String(config.teamB).toUpperCase();
+      if (config.scoreA !== undefined) gameState.scoreA = Number(config.scoreA);
+      if (config.scoreB !== undefined) gameState.scoreB = Number(config.scoreB);
+      if (config.clock !== undefined) gameState.clock = String(config.clock);
+      if (config.down !== undefined) gameState.down = String(config.down).toUpperCase();
+      if (config.possession !== undefined) gameState.possession = config.possession === 'B' ? 'B' : config.possession === 'A' ? 'A' : null;
+      if (config.gameStatus !== undefined) gameState.gameStatus = String(config.gameStatus).toUpperCase();
+
+      // Explicit highlight flags (manual override)
+      if (config.highlight !== undefined) gameState.highlight = Boolean(config.highlight);
+      if (config.redZone !== undefined) gameState.redZone = Boolean(config.redZone);
+      if (config.criticalDown !== undefined) gameState.criticalDown = Boolean(config.criticalDown);
+
+      // Auto-detect criticalDown from down string unless caller set it explicitly
+      if (config.criticalDown === undefined && config.down !== undefined) {
+        gameState.criticalDown = detectCriticalDown(gameState.down);
+      }
+
+      // DOM updates — only touch what changed
+
+      if (gameState.teamA !== prev.teamA) DOM.teamNameA.textContent = gameState.teamA;
+      if (gameState.teamB !== prev.teamB) DOM.teamNameB.textContent = gameState.teamB;
+
+      if (gameState.scoreA !== prev.scoreA) {
+        DOM.scoreA.textContent = gameState.scoreA;
+        DOM.scoreA.setAttribute('aria-label', `Score: ${gameState.scoreA}`);
+        animateScore(DOM.scoreA);
+      }
+      if (gameState.scoreB !== prev.scoreB) {
+        DOM.scoreB.textContent = gameState.scoreB;
+        DOM.scoreB.setAttribute('aria-label', `Score: ${gameState.scoreB}`);
+        animateScore(DOM.scoreB);
+      }
+
+      if (gameState.clock !== prev.clock) {
+        const { time, period } = parseClock(gameState.clock);
+        DOM.clockTime.textContent = time;
+        DOM.clockPeriod.textContent = period;
+      }
+
+      if (gameState.down !== prev.down) {
+        animateDown(gameState.down.replace(/&/g, '&amp;'));
+      }
+
+      if (gameState.possession !== prev.possession) {
+        setPossession(gameState.possession);
+      }
+
+      // Re-evaluate highlight whenever any of the three flags could have changed
+      const highlightChanged =
+        gameState.highlight !== prev.highlight ||
+        gameState.redZone !== prev.redZone ||
+        gameState.criticalDown !== prev.criticalDown;
+
+      if (highlightChanged) resolveHighlight();
+    };
+
+    /* ── PUBLIC API: dispatchGameEvent ──────────────────────────── */
+
+    window.dispatchGameEvent = function (type, payload) {
+      payload = payload || {};
+
+      switch (type) {
+
+        case 'TOUCHDOWN': {
+          // payload.team: 'A'|'B', payload.extraPoint: true|false (default true)
+          const pts = payload.extraPoint === false ? 6 : 7;
+          const key = payload.team === 'B' ? 'scoreB' : 'scoreA';
+          window.updateGameState({
+            [key]: gameState[key] + pts,
+            possession: payload.team || 'A',
+            highlight: true,
+          });
+          // Brief highlight then clear (unless redZone/criticalDown keep it on)
+          setTimeout(() => window.updateGameState({ highlight: false }), 2000);
+          break;
+        }
+
+        case 'FIELD_GOAL': {
+          const key = payload.team === 'B' ? 'scoreB' : 'scoreA';
+          window.updateGameState({ [key]: gameState[key] + 3 });
+          break;
+        }
+
+        case 'SAFETY': {
+          // Safety: defending team scores, possession flips
+          const key = payload.team === 'B' ? 'scoreB' : 'scoreA';
+          window.updateGameState({
+            [key]: gameState[key] + 2,
+            possession: payload.team || 'A',
+          });
+          break;
+        }
+
+        case 'DOWN_CHANGE': {
+          if (payload.down) window.updateGameState({ down: payload.down });
+          break;
+        }
+
+        case 'POSSESSION_CHANGE': {
+          if (payload.team) window.updateGameState({ possession: payload.team });
+          break;
+        }
+
+        case 'RED_ZONE': {
+          window.updateGameState({ redZone: true });
+          break;
+        }
+
+        case 'CLEAR_HIGHLIGHT': {
+          // Clear manual flags; criticalDown re-auto-detects from current down
+          window.updateGameState({
+            highlight: false,
+            redZone: false,
+            criticalDown: detectCriticalDown(gameState.down),
+          });
+          break;
+        }
+
+        case 'CLOCK_UPDATE': {
+          // Lightweight clock-only update through the same diffed render path.
+          if (payload.clock) window.updateGameState({ clock: payload.clock });
+          break;
+        }
+
+        default:
+          console.warn(`[QUACKTRACK] Unknown event type: "${type}"`);
+      }
+    };
+
+    /* ── DATA CONNECTOR ─────────────────────────────────────────── */
+
+    const DataConnector = (function () {
+      let pollTimer = null;
+      let localStorageTimer = null;
+      let socket = null;
+      let lastJsonSnapshot = '';
+      let lastLocalStorageSnapshot = '';
+      let lastLocalStorageUpdatedAt = 0;
+
+      const stateFields = {
+        teamA: 'string',
+        teamB: 'string',
+        scoreA: 'number',
+        scoreB: 'number',
+        clock: 'string',
+        down: 'string',
+        possession: 'possession',
+        gameStatus: 'string',
+        highlight: 'boolean',
+        redZone: 'boolean',
+        criticalDown: 'boolean',
+      };
+
+      function warn(message, value) {
+        console.warn(`[QUACKTRACK DataConnector] ${message}`, value);
+      }
+
+      function isPlainObject(value) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value);
+      }
+
+      function normalizeTeam(value) {
+        const team = String(value).toUpperCase();
+        if (team !== 'A' && team !== 'B') return null;
+        return team;
+      }
+
+      function validateField(key, value) {
+        const expected = stateFields[key];
+        if (!expected) return { valid: false };
+
+        if (expected === 'number') {
+          const numberValue = Number(value);
+          if (!Number.isFinite(numberValue)) {
+            warn(`${key} must be a number. Ignoring field.`, value);
+            return { valid: false };
+          }
+          return { valid: true, value: numberValue };
+        }
+
+        if (expected === 'possession') {
+          if (value === null || value === '') return { valid: true, value: null };
+          const team = normalizeTeam(value);
+          if (!team) {
+            warn('possession must be A or B. Ignoring field.', value);
+            return { valid: false };
+          }
+          return { valid: true, value: team };
+        }
+
+        if (expected === 'boolean') {
+          return { valid: true, value: Boolean(value) };
+        }
+
+        if (typeof value !== 'string') {
+          warn(`${key} must be a string. Ignoring field.`, value);
+          return { valid: false };
+        }
+
+        return { valid: true, value };
+      }
+
+      function normalizeStatePayload(payload) {
+        if (!isPlainObject(payload)) {
+          warn('State payload must be an object. Ignoring payload.', payload);
+          return null;
+        }
+
+        const normalized = {};
+
+        Object.keys(stateFields).forEach(key => {
+          if (payload[key] === undefined) return;
+          const result = validateField(key, payload[key]);
+          if (result.valid) normalized[key] = result.value;
+        });
+
+        return Object.keys(normalized).length ? normalized : null;
+      }
+
+      function normalizeEventPayload(payload) {
+        if (!isPlainObject(payload)) {
+          warn('Event payload must be an object. Ignoring payload.', payload);
+          return null;
+        }
+
+        if (typeof payload.event !== 'string' || payload.event.trim() === '') {
+          warn('Event payload requires a string event field. Ignoring payload.', payload);
+          return null;
+        }
+
+        const eventType = payload.event.trim().toUpperCase();
+        const normalized = { ...payload };
+        delete normalized.event;
+
+        if (normalized.team !== undefined) {
+          const team = normalizeTeam(normalized.team);
+          if (!team) {
+            warn('event team must be A or B. Ignoring event.', payload);
+            return null;
+          }
+          normalized.team = team;
+        }
+
+        if (normalized.clock !== undefined && typeof normalized.clock !== 'string') {
+          warn('event clock must be a string. Ignoring event.', payload);
+          return null;
+        }
+
+        if (normalized.down !== undefined && typeof normalized.down !== 'string') {
+          warn('event down must be a string. Ignoring event.', payload);
+          return null;
+        }
+
+        return { eventType, payload: normalized };
+      }
+
+      function ingest(payload) {
+        if (!isPlainObject(payload)) {
+          warn('Incoming data must be a JSON object. Ignoring payload.', payload);
+          return;
+        }
+
+        if (payload.event !== undefined) {
+          const eventData = normalizeEventPayload(payload);
+          if (eventData) window.dispatchGameEvent(eventData.eventType, eventData.payload);
+          return;
+        }
+
+        const stateData = normalizeStatePayload(payload);
+        if (stateData) window.updateGameState(stateData);
+      }
+
+      function getPayloadUpdatedAt(payload) {
+        if (!isPlainObject(payload)) return 0;
+        const raw = payload.__updatedAt || payload.updatedAt;
+        const value = typeof raw === 'number' ? raw : Date.parse(raw);
+        return Number.isFinite(value) ? value : 0;
+      }
+
+      function ingestLocalStorageSnapshot(snapshot) {
+        if (!snapshot || snapshot === lastLocalStorageSnapshot) return;
+        lastLocalStorageSnapshot = snapshot;
+
+        try {
+          const payload = JSON.parse(snapshot);
+          lastLocalStorageUpdatedAt = Math.max(lastLocalStorageUpdatedAt, getPayloadUpdatedAt(payload));
+          ingest(payload);
+        } catch (error) {
+          warn('localStorage state was not valid JSON. Ignoring value.', error);
+        }
+      }
+
+      function pollLocalStorage() {
+        try {
+          ingestLocalStorageSnapshot(localStorage.getItem(LOCAL_STORAGE_KEY));
+        } catch (error) {
+          warn('localStorage polling failed. Overlay will keep last valid state.', error);
+        }
+      }
+
+      function startLocalStorage() {
+        pollLocalStorage();
+        localStorageTimer = setInterval(pollLocalStorage, 250);
+        window.addEventListener('storage', handleStorageEvent);
+      }
+
+      function handleStorageEvent(event) {
+        if (event.key === LOCAL_STORAGE_KEY) ingestLocalStorageSnapshot(event.newValue);
+      }
+
+      async function pollJson() {
+        try {
+          const response = await fetch(CONFIG.JSON_URL, { cache: 'no-store' });
+          if (!response.ok) {
+            warn(`JSON polling returned HTTP ${response.status}.`, CONFIG.JSON_URL);
+            return;
+          }
+
+          const snapshot = await response.text();
+          if (snapshot === lastJsonSnapshot) return;
+
+          const payload = JSON.parse(snapshot);
+          const jsonUpdatedAt = getPayloadUpdatedAt(payload);
+          if (lastLocalStorageUpdatedAt && jsonUpdatedAt && jsonUpdatedAt < lastLocalStorageUpdatedAt) return;
+          if (lastLocalStorageUpdatedAt && !jsonUpdatedAt) return;
+
+          lastJsonSnapshot = snapshot;
+          ingest(payload);
+        } catch (error) {
+          warn('JSON polling failed. Overlay will keep last valid state.', error);
+        }
+      }
+
+      function startJson() {
+        stop();
+        startLocalStorage();
+        pollJson();
+        pollTimer = setInterval(pollJson, POLL_INTERVAL);
+      }
+
+      function startWebSocket() {
+        stop();
+
+        try {
+          socket = new WebSocket(CONFIG.WS_URL);
+        } catch (error) {
+          warn('WebSocket connection failed to initialize.', error);
+          return;
+        }
+
+        socket.addEventListener('message', event => {
+          try {
+            ingest(JSON.parse(event.data));
+          } catch (error) {
+            warn('WebSocket message was not valid JSON. Ignoring message.', event.data);
+          }
+        });
+
+        socket.addEventListener('error', event => {
+          warn('WebSocket error. Overlay will keep last valid state.', event);
+        });
+      }
+
+      function start() {
+        if (DEMO_MODE || CONFIG.DATA_MODE === 'demo') return;
+        if (CONFIG.DATA_MODE === 'json') return startJson();
+        if (CONFIG.DATA_MODE === 'websocket') return startWebSocket();
+        warn(`Unsupported DATA_MODE "${CONFIG.DATA_MODE}". External data disabled.`, CONFIG.DATA_MODE);
+      }
+
+      function stop() {
+        if (pollTimer !== null) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+
+        if (localStorageTimer !== null) {
+          clearInterval(localStorageTimer);
+          localStorageTimer = null;
+        }
+
+        window.removeEventListener('storage', handleStorageEvent);
+
+        if (socket) {
+          socket.close();
+          socket = null;
+        }
+      }
+
+      return {
+        start,
+        stop,
+        ingest,
+        normalizeStatePayload,
+        normalizeEventPayload,
+      };
+    })();
+
+    window.DataConnector = DataConnector;
+
+    /* ── INIT ───────────────────────────────────────────────────── */
+
+    function init() {
+      if (!DEMO_MODE) {
+        DOM.demoControls.classList.add('is-hidden');
+        document.body.classList.remove('preview-mode');
+      }
+
+      // Populate DOM from state without triggering animations
+      const { time, period } = parseClock(gameState.clock);
+      DOM.teamNameA.textContent = gameState.teamA;
+      DOM.teamNameB.textContent = gameState.teamB;
+      DOM.scoreA.textContent = gameState.scoreA;
+      DOM.scoreB.textContent = gameState.scoreB;
+      DOM.clockTime.textContent = time;
+      DOM.clockPeriod.textContent = period;
+      DOM.downValue.innerHTML = gameState.down.replace(/&/g, '&amp;');
+      setPossession(gameState.possession);
+      resolveHighlight();
+
+      // Entry — one rAF to ensure paint, then small delay for OBS stability
+      requestAnimationFrame(() => {
+        setTimeout(() => DOM.wrapper.classList.add('is-visible'), 150);
+      });
+
+      DataConnector.start();
+    }
+
+    /* ── DEMO ENGINE ────────────────────────────────────────────── */
+
+    const Demo = (function () {
+      const DOWNS = ['1ST & 10', '2ND & 7', '3RD & 4', '4TH & 1'];
+      const QUARTERS = ['12:00 Q1', '12:00 Q2', 'HALFTIME', '12:00 Q3', '12:00 Q4', 'FINAL'];
+      let di = 0, qi = 0;
+
+      return {
+        touchdown(team) {
+          window.dispatchGameEvent('TOUCHDOWN', { team, extraPoint: true });
+          di = 0;
+          window.dispatchGameEvent('DOWN_CHANGE', { down: DOWNS[di] });
+        },
+        fieldGoal(team) {
+          window.dispatchGameEvent('FIELD_GOAL', { team });
+        },
+        nextDown() {
+          di = (di + 1) % DOWNS.length;
+          window.dispatchGameEvent('DOWN_CHANGE', { down: DOWNS[di] });
+        },
+        criticalDown() {
+          di = 2;
+          window.dispatchGameEvent('DOWN_CHANGE', { down: '3RD & 2' });
+        },
+        redZone() {
+          window.dispatchGameEvent('RED_ZONE');
+        },
+        clearHighlight() {
+          window.dispatchGameEvent('CLEAR_HIGHLIGHT');
+        },
+        flipPossession() {
+          const next = gameState.possession === 'A' ? 'B' : 'A';
+          window.dispatchGameEvent('POSSESSION_CHANGE', { team: next });
+        },
+        nextQuarter() {
+          qi = (qi + 1) % QUARTERS.length;
+          window.dispatchGameEvent('CLOCK_UPDATE', { clock: QUARTERS[qi] });
+        },
+        reset() {
+          di = 0; qi = 0;
+          window.updateGameState({
+            teamA: 'DUCKS', teamB: 'WOLVES',
+            scoreA: 2, scoreB: 0,
+            clock: '12:00 Q1',
+            down: '1ST & 10',
+            possession: 'A',
+            highlight: false, redZone: false, criticalDown: false,
+            gameStatus: 'LIVE',
+          });
+        },
+      };
+    })();
+
+    window.Demo = Demo;
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+
+  <!-- Non-render-blocking font load. OBS network failures degrade gracefully
+       to the fallback stack (Oswald → Arial Narrow → Impact) without
+       blocking first paint. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet">
+</body>
+
+</html>

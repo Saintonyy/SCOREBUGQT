@@ -1,0 +1,14 @@
+{
+  "teamA": "DUCKS",
+  "teamB": "WOLVES",
+  "scoreA": 0,
+  "scoreB": 0,
+  "clock": "12:00 Q1",
+  "down": "1ST & 10",
+  "possession": "A",
+  "highlight": false,
+  "redZone": false,
+  "criticalDown": false,
+  "gameStatus": "LIVE",
+  "__updatedAt": "2026-06-14T06:49:07.448Z"
+}

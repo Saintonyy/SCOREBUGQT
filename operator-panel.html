@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QUACKTRACK Operator Panel</title>
+  <style>
+    :root {
+      --bg: #101418;
+      --panel: #171d23;
+      --panel-2: #1d252d;
+      --line: #303a44;
+      --text: #f5f7fa;
+      --muted: #9aa5b1;
+      --accent: #ffd400;
+      --ok: #5ee38c;
+      --warn: #ff9f43;
+      --danger: #ff5c5c;
+      --radius: 8px;
+      --font: Inter, "Segoe UI", Arial, sans-serif;
+      --headline: Teko, Oswald, "Arial Narrow", Impact, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background: var(--bg);
+      font-family: var(--font);
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--text);
+      background: var(--panel-2);
+      cursor: pointer;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    input,
+    select {
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--text);
+      background: #0d1115;
+      padding: 0 10px;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .shell {
+      width: min(1180px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 24px 0;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: grid;
+      gap: 2px;
+    }
+
+    .brand__title {
+      font-family: var(--headline);
+      font-size: clamp(34px, 5vw, 56px);
+      line-height: 0.9;
+      letter-spacing: 0.04em;
+    }
+
+    .brand__sub {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 12px;
+      color: var(--muted);
+      background: var(--panel);
+      white-space: nowrap;
+    }
+
+    .status::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    .status.is-warn::before {
+      background: var(--warn);
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .toolbar button {
+      padding: 0 14px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 18px;
+    }
+
+    .section {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 16px;
+    }
+
+    .section + .section {
+      margin-top: 18px;
+    }
+
+    .section__title {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .teams {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .team {
+      display: grid;
+      gap: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: #12181e;
+    }
+
+    .scoreline {
+      display: grid;
+      grid-template-columns: 1fr 72px;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .scoreline input {
+      height: 64px;
+      font-family: var(--headline);
+      font-size: 42px;
+      text-align: center;
+    }
+
+    .score-actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .score-actions button,
+    .mini-actions button {
+      font-weight: 800;
+    }
+
+    .mini-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .grid--three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .segmented button.is-active,
+    .toggle.is-active {
+      border-color: var(--accent);
+      color: #111;
+      background: var(--accent);
+    }
+
+    .toggles {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .danger {
+      border-color: rgba(255, 92, 92, 0.7);
+      color: #ffd1d1;
+    }
+
+    .preview {
+      display: grid;
+      gap: 12px;
+    }
+
+    .bug-preview {
+      display: flex;
+      align-items: stretch;
+      min-height: 72px;
+      overflow: hidden;
+      border-top: 2px solid var(--accent);
+      border-bottom: 1px solid var(--line);
+      border-radius: 4px;
+      background: #0b0f14;
+    }
+
+    .bug-preview__cell {
+      display: grid;
+      place-items: center;
+      min-width: 74px;
+      padding: 8px 12px;
+      border-right: 1px solid #1e2530;
+      text-align: center;
+    }
+
+    .bug-preview__cell:last-child {
+      border-right: 0;
+    }
+
+    .bug-preview__team,
+    .bug-preview__score,
+    .bug-preview__clock,
+    .bug-preview__down {
+      font-family: var(--headline);
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .bug-preview__team {
+      font-size: 24px;
+      letter-spacing: 0.06em;
+    }
+
+    .bug-preview__score {
+      font-size: 38px;
+    }
+
+    .bug-preview__clock {
+      font-size: 28px;
+    }
+
+    .bug-preview__down {
+      font-size: 20px;
+    }
+
+    .bug-preview__label {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .json-box {
+      min-height: 180px;
+      margin: 0;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px;
+      color: #dce4ed;
+      background: #0d1115;
+      font: 12px/1.5 Consolas, "Courier New", monospace;
+      white-space: pre;
+    }
+
+    @media (max-width: 860px) {
+      .topbar,
+      .layout,
+      .teams,
+      .grid,
+      .grid--three,
+      .toggles {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar {
+        display: grid;
+      }
+
+      .status {
+        white-space: normal;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand__title">QUACKTRACK</div>
+        <div class="brand__sub">Operator Panel</div>
+      </div>
+      <div class="status" id="saveStatus">Broadcasting through localStorage</div>
+    </div>
+
+    <div class="toolbar">
+      <button id="connectFileBtn" type="button">Connect game-state.json</button>
+      <button id="downloadBtn" type="button">Download JSON</button>
+      <button id="copyBtn" type="button">Copy JSON</button>
+      <button id="clearStorageBtn" class="danger" type="button">Clear localStorage</button>
+    </div>
+
+    <div class="layout">
+      <div>
+        <section class="section">
+          <h2 class="section__title">Teams and Score</h2>
+          <div class="teams">
+            <div class="team">
+              <label>Home Team
+                <input id="teamA" maxlength="12" autocomplete="off" />
+              </label>
+              <div class="scoreline">
+                <label>Score
+                  <input id="scoreA" type="number" min="0" step="1" />
+                </label>
+                <div class="mini-actions">
+                  <button type="button" data-score="A" data-delta="-1">-1</button>
+                  <button type="button" data-score="A" data-delta="1">+1</button>
+                </div>
+              </div>
+              <div class="score-actions">
+                <button type="button" data-score="A" data-delta="3">+3</button>
+                <button type="button" data-score="A" data-delta="6">+6</button>
+                <button type="button" data-score="A" data-delta="7">+7</button>
+                <button type="button" data-possession="A">Ball</button>
+              </div>
+            </div>
+
+            <div class="team">
+              <label>Away Team
+                <input id="teamB" maxlength="12" autocomplete="off" />
+              </label>
+              <div class="scoreline">
+                <label>Score
+                  <input id="scoreB" type="number" min="0" step="1" />
+                </label>
+                <div class="mini-actions">
+                  <button type="button" data-score="B" data-delta="-1">-1</button>
+                  <button type="button" data-score="B" data-delta="1">+1</button>
+                </div>
+              </div>
+              <div class="score-actions">
+                <button type="button" data-score="B" data-delta="3">+3</button>
+                <button type="button" data-score="B" data-delta="6">+6</button>
+                <button type="button" data-score="B" data-delta="7">+7</button>
+                <button type="button" data-possession="B">Ball</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section__title">Game State</h2>
+          <div class="grid grid--three">
+            <label>Clock
+              <input id="clockTime" value="12:00" autocomplete="off" />
+            </label>
+            <label>Period
+              <select id="clockPeriod">
+                <option>Q1</option>
+                <option>Q2</option>
+                <option>HALFTIME</option>
+                <option>Q3</option>
+                <option>Q4</option>
+                <option>OT</option>
+                <option>FINAL</option>
+              </select>
+            </label>
+            <label>Status
+              <select id="gameStatus">
+                <option>LIVE</option>
+                <option>HALFTIME</option>
+                <option>FINAL</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="grid" style="margin-top: 12px;">
+            <label>Down
+              <select id="downNumber">
+                <option value="1ST">1ST</option>
+                <option value="2ND">2ND</option>
+                <option value="3RD">3RD</option>
+                <option value="4TH">4TH</option>
+              </select>
+            </label>
+            <label>Distance
+              <input id="distance" value="10" autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="section__title" style="margin-top: 16px;">Possession</div>
+          <div class="segmented" id="possessionControls">
+            <button type="button" data-possession="A">Home</button>
+            <button type="button" data-possession="none">None</button>
+            <button type="button" data-possession="B">Away</button>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section__title">Broadcast Flags</h2>
+          <div class="toggles">
+            <button id="highlight" class="toggle" type="button">Highlight</button>
+            <button id="redZone" class="toggle" type="button">Red Zone</button>
+            <button id="criticalDown" class="toggle" type="button">Critical Down</button>
+          </div>
+          <div class="toolbar" style="margin: 14px 0 0;">
+            <button id="clearFlagsBtn" type="button">Clear Flags</button>
+            <button id="resetBtn" class="danger" type="button">Reset Game</button>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section class="section preview">
+          <h2 class="section__title">Live Preview</h2>
+          <div class="bug-preview" aria-hidden="true">
+            <div class="bug-preview__cell">
+              <div>
+                <div class="bug-preview__team" id="previewTeamA">DUCKS</div>
+                <div class="bug-preview__label">HOME</div>
+              </div>
+            </div>
+            <div class="bug-preview__cell">
+              <div class="bug-preview__score" id="previewScoreA">0</div>
+            </div>
+            <div class="bug-preview__cell">
+              <div>
+                <div class="bug-preview__clock" id="previewClock">12:00</div>
+                <div class="bug-preview__label" id="previewPeriod">Q1</div>
+              </div>
+            </div>
+            <div class="bug-preview__cell">
+              <div>
+                <div class="bug-preview__down" id="previewDown">1ST &amp; 10</div>
+                <div class="bug-preview__label">DOWN &amp; DIST</div>
+              </div>
+            </div>
+            <div class="bug-preview__cell">
+              <div class="bug-preview__score" id="previewScoreB">0</div>
+            </div>
+            <div class="bug-preview__cell">
+              <div>
+                <div class="bug-preview__team" id="previewTeamB">WOLVES</div>
+                <div class="bug-preview__label">AWAY</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section__title">Current JSON</h2>
+          <pre class="json-box" id="jsonBox"></pre>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    'use strict';
+
+    const STORAGE_KEY = 'quacktrack.gameState';
+    const DEFAULT_STATE = {
+      teamA: 'DUCKS',
+      teamB: 'WOLVES',
+      scoreA: 0,
+      scoreB: 0,
+      clock: '12:00 Q1',
+      down: '1ST & 10',
+      possession: 'A',
+      highlight: false,
+      redZone: false,
+      criticalDown: false,
+      gameStatus: 'LIVE',
+    };
+
+    let state = { ...DEFAULT_STATE };
+    let fileHandle = null;
+    let saveTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+    const fields = {
+      teamA: $('teamA'),
+      teamB: $('teamB'),
+      scoreA: $('scoreA'),
+      scoreB: $('scoreB'),
+      clockTime: $('clockTime'),
+      clockPeriod: $('clockPeriod'),
+      gameStatus: $('gameStatus'),
+      downNumber: $('downNumber'),
+      distance: $('distance'),
+      highlight: $('highlight'),
+      redZone: $('redZone'),
+      criticalDown: $('criticalDown'),
+    };
+
+    function nowStamp() {
+      return new Date().toISOString();
+    }
+
+    function clampScore(value) {
+      const score = Number(value);
+      return Number.isFinite(score) ? Math.max(0, Math.round(score)) : 0;
+    }
+
+    function splitClock(clock) {
+      const value = String(clock || '').trim().toUpperCase();
+      if (value === 'HALFTIME' || value === 'FINAL') return { time: value, period: value };
+      const match = value.match(/^(.+?)\s+(Q\d|OT\d?|OT)$/);
+      if (!match) return { time: value || '12:00', period: 'Q1' };
+      return { time: match[1], period: match[2] };
+    }
+
+    function splitDown(down) {
+      const match = String(down || '').toUpperCase().match(/^(1ST|2ND|3RD|4TH)\s*&\s*(.+)$/);
+      if (!match) return { downNumber: '1ST', distance: '10' };
+      return { downNumber: match[1], distance: match[2] };
+    }
+
+    function composeClock() {
+      const period = fields.clockPeriod.value;
+      if (period === 'HALFTIME' || period === 'FINAL') return period;
+      return `${fields.clockTime.value.trim() || '0:00'} ${period}`;
+    }
+
+    function composeDown() {
+      return `${fields.downNumber.value} & ${fields.distance.value.trim() || '10'}`.toUpperCase();
+    }
+
+    function exportState() {
+      return {
+        ...state,
+        __updatedAt: nowStamp(),
+      };
+    }
+
+    function setStatus(text, warning) {
+      const status = $('saveStatus');
+      status.textContent = text;
+      status.classList.toggle('is-warn', Boolean(warning));
+    }
+
+    function readForm() {
+      state = {
+        teamA: fields.teamA.value.trim().toUpperCase() || 'HOME',
+        teamB: fields.teamB.value.trim().toUpperCase() || 'AWAY',
+        scoreA: clampScore(fields.scoreA.value),
+        scoreB: clampScore(fields.scoreB.value),
+        clock: composeClock(),
+        down: composeDown(),
+        possession: state.possession === 'B' ? 'B' : state.possession === 'A' ? 'A' : null,
+        highlight: fields.highlight.classList.contains('is-active'),
+        redZone: fields.redZone.classList.contains('is-active'),
+        criticalDown: fields.criticalDown.classList.contains('is-active'),
+        gameStatus: fields.gameStatus.value,
+      };
+    }
+
+    function writeForm() {
+      const clock = splitClock(state.clock);
+      const down = splitDown(state.down);
+
+      fields.teamA.value = state.teamA;
+      fields.teamB.value = state.teamB;
+      fields.scoreA.value = state.scoreA;
+      fields.scoreB.value = state.scoreB;
+      fields.clockTime.value = clock.period === 'HALFTIME' || clock.period === 'FINAL' ? '0:00' : clock.time;
+      fields.clockPeriod.value = [...fields.clockPeriod.options].some(option => option.value === clock.period) ? clock.period : 'Q1';
+      fields.gameStatus.value = state.gameStatus || 'LIVE';
+      fields.downNumber.value = down.downNumber;
+      fields.distance.value = down.distance;
+
+      fields.highlight.classList.toggle('is-active', Boolean(state.highlight));
+      fields.redZone.classList.toggle('is-active', Boolean(state.redZone));
+      fields.criticalDown.classList.toggle('is-active', Boolean(state.criticalDown));
+      updatePossessionButtons();
+      render();
+    }
+
+    function updatePossessionButtons() {
+      document.querySelectorAll('[data-possession]').forEach((button) => {
+        const value = button.dataset.possession === 'none' ? null : button.dataset.possession;
+        button.classList.toggle('is-active', state.possession === value);
+      });
+    }
+
+    function render() {
+      $('previewTeamA').textContent = state.teamA;
+      $('previewTeamB').textContent = state.teamB;
+      $('previewScoreA').textContent = state.scoreA;
+      $('previewScoreB').textContent = state.scoreB;
+      $('previewDown').textContent = state.down;
+
+      const clock = splitClock(state.clock);
+      $('previewClock').textContent = clock.period === 'FINAL' ? 'FINAL' : clock.period === 'HALFTIME' ? 'HALF' : clock.time;
+      $('previewPeriod').textContent = clock.period === 'FINAL' ? '' : clock.period === 'HALFTIME' ? 'HALFTIME' : clock.period;
+      $('jsonBox').textContent = JSON.stringify(exportState(), null, 2);
+    }
+
+    async function writeFile(payload) {
+      if (!fileHandle) return;
+      const writable = await fileHandle.createWritable();
+      await writable.write(JSON.stringify(payload, null, 2) + '\n');
+      await writable.close();
+    }
+
+    async function saveNow() {
+      const payload = exportState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      render();
+
+      if (!fileHandle) {
+        setStatus('Broadcasting through localStorage');
+        return;
+      }
+
+      try {
+        await writeFile(payload);
+        setStatus('Saved to game-state.json and localStorage');
+      } catch (error) {
+        console.error(error);
+        setStatus('File write failed; localStorage is still broadcasting', true);
+      }
+    }
+
+    function scheduleSave() {
+      readForm();
+      render();
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveNow, 120);
+    }
+
+    async function connectFile() {
+      if (!window.showOpenFilePicker) {
+        setStatus('This browser cannot write files directly; use Download JSON', true);
+        return;
+      }
+
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          multiple: false,
+          types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+        });
+        fileHandle = handle;
+        const file = await fileHandle.getFile();
+        const payload = JSON.parse(await file.text());
+        state = { ...state, ...payload };
+        writeForm();
+        await saveNow();
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          console.error(error);
+          setStatus('Could not connect the JSON file', true);
+        }
+      }
+    }
+
+    function downloadJson() {
+      const blob = new Blob([JSON.stringify(exportState(), null, 2) + '\n'], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'game-state.json';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    async function copyJson() {
+      await navigator.clipboard.writeText(JSON.stringify(exportState(), null, 2));
+      setStatus('JSON copied to clipboard');
+      setTimeout(() => setStatus(fileHandle ? 'Saved to game-state.json and localStorage' : 'Broadcasting through localStorage'), 1200);
+    }
+
+    function resetGame() {
+      state = { ...DEFAULT_STATE };
+      writeForm();
+      saveNow();
+    }
+
+    function loadInitialState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && typeof saved === 'object') state = { ...state, ...saved };
+      } catch (error) {
+        console.warn('Stored QUACKTRACK state was ignored.', error);
+      }
+      writeForm();
+      saveNow();
+    }
+
+    document.querySelectorAll('input, select').forEach((control) => {
+      control.addEventListener('input', scheduleSave);
+      control.addEventListener('change', scheduleSave);
+    });
+
+    document.querySelectorAll('[data-score]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const key = button.dataset.score === 'B' ? 'scoreB' : 'scoreA';
+        fields[key].value = clampScore(Number(fields[key].value) + Number(button.dataset.delta));
+        scheduleSave();
+      });
+    });
+
+    document.querySelectorAll('[data-possession]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.possession = button.dataset.possession === 'none' ? null : button.dataset.possession;
+        updatePossessionButtons();
+        scheduleSave();
+      });
+    });
+
+    document.querySelectorAll('.toggle').forEach((button) => {
+      button.addEventListener('click', () => {
+        button.classList.toggle('is-active');
+        scheduleSave();
+      });
+    });
+
+    $('connectFileBtn').addEventListener('click', connectFile);
+    $('downloadBtn').addEventListener('click', downloadJson);
+    $('copyBtn').addEventListener('click', copyJson);
+    $('clearStorageBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      setStatus('localStorage cleared; connect JSON or make a new change', true);
+    });
+    $('clearFlagsBtn').addEventListener('click', () => {
+      state.highlight = false;
+      state.redZone = false;
+      state.criticalDown = false;
+      writeForm();
+      saveNow();
+    });
+    $('resetBtn').addEventListener('click', resetGame);
+
+    loadInitialState();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</body>
+
+</html>
